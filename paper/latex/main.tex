@@ -1,0 +1,159 @@
+\documentclass[10pt]{cai}
+\begin{document}
+\def\conferenceyear{2025}
+\volumeheader{38}{}
+\begin{center}
+\title{Fake News Detection and Media Trustworthiness: A Comparative Study of Explainable Machine Learning Models and Credibility Scoring}
+\maketitle
+\thispagestyle{empty}
+Miskat Jahan and Radhika\\[0.25ex]
+{\small British Columbia Institute of Technology, COMP 9170, Group 6}
+\vspace*{0.2in}
+\end{center}
+\begin{abstract}
+Fake news classification models can achieve high accuracy without learning to verify facts. We compare TF-IDF with Multinomial Naive Bayes and Logistic Regression against fine-tuned DistilBERT on the Kaggle Fake and Real News Dataset. We control detected duplicate leakage using related-article groups, reserve an international affairs topic, and separate training, validation, calibration and testing. Internal test macro F1 scores are 93.57\%, 98.61\% and 100\%, respectively. DistilBERT also achieves 100\% on the held-out topic, but its internal macro F1 falls to 78.31\% when identified source cues are masked. Retraining on stripped text restores performance to 99.79\%. Source cues occur in 99.83\% of real-labelled articles and 16.94\% of fake-labelled articles. These findings show why accuracy alone is insufficient. We examine feature contributions, errors and probability calibration, and interpret credibility scores only as estimates of dataset class membership. External factual verification remains outside the scope of this study.
+\end{abstract}
+\begin{keywords}{Keywords:} fake news detection, TF-IDF, DistilBERT, explainability, calibration, dataset bias
+\end{keywords}
+\section{Introduction}
+Online news is easy to distribute, but checking every claim manually is difficult. Natural language processing (NLP) can help organize articles for further review. However, a classifier may learn the style of a publisher or the topic of an article instead of whether its claims are true. A high test score is therefore not enough to establish media trustworthiness.
+
+Our project compares two traditional classifiers and a transformer using the same article partitions. We ask: (1) How well do the models distinguish the dataset labels? (2) How does performance change on a held-out topic and when source cues are removed? (3) What features influence predictions? (4) Can calibrated probabilities provide a useful, limited article-level indicator? We select macro F1 as the primary classification metric before final evaluation. Our contribution is a controlled comparison that examines both predictive performance and its limitations.
+\section{Related work}
+\subsection{Fake news classification and generalization}
+Shu et al. \cite{shu2017} distinguish methods based on news content from those using social context, such as user responses and propagation patterns. Their survey highlights the difficulty of detecting misinformation from content alone. Because our dataset does not provide reliable social network information or claim-level evidence, we restrict our task to article classification rather than factual verification.
+
+P\'erez-Rosas et al. \cite{perezrosas2018} constructed two collections of fake and legitimate news covering seven domains and reported classification accuracy of up to 76\%. Their experiments demonstrate that linguistic features can support automatic classification, while the differences between their collections illustrate why results depend on the data collection process. This motivates our use of interpretable TF-IDF baselines, examination of influential words, and evaluation on a topic excluded from training. Their reported accuracy is not directly comparable with ours because the datasets, labels and evaluation procedures differ. In particular, a higher score on our corpus does not establish a better fact-checking system.
+
+A classifier can exploit associations between labels and publishers, topics or formatting. We therefore examine source cues separately from topic generalization: masking source cues at prediction time measures sensitivity to an input change, whereas retraining on stripped text tests whether the model can adapt without those identified cues. Neither test establishes generalization to entirely new publishers.
+\subsection{Contextual language models}
+Devlin et al. \cite{devlin2019} report improvements on multiple language understanding benchmarks using pretrained bidirectional representations, including a GLUE score of 80.5 for BERT. These findings motivate comparing contextual representations with sparse word-based features. However, those benchmarks do not measure factual verification of news articles. Sanh et al. \cite{sanh2019} report that DistilBERT is 40\% smaller than BERT, retains approximately 97\% of its language understanding performance on their benchmark comparison, and is 60\% faster in their reported setting. These results motivate our choice of DistilBERT under limited computing resources. They do not imply the same speed or accuracy advantages on our dataset. We compare it with NB and LR on common evaluation partitions and report training times, recognizing that the transformer and traditional pipelines have different input length limits.
+\subsection{Probability reliability and research gap}
+Guo et al. \cite{guo2017} found that modern neural networks can be poorly calibrated despite strong classification performance and showed that temperature scaling often improves calibration on their evaluated benchmarks. Our study uses a related but distinct approach, sigmoid calibration of probability logits, fitted on a separate calibration partition. We compare raw and calibrated Brier scores and reliability plots on evaluation data. Calibration performance may deteriorate under distribution shift, so a reliable internal score is not evidence of factual truth.
+
+Together, these findings motivate a comparison that goes beyond accuracy. Our study combines traditional and contextual classifiers with duplicate control, a held-out topic, source sensitivity experiments, feature analysis and independent calibration. The aim is to investigate what the models learn within this corpus, not to claim that any model verifies real-world news.
+\section{Dataset and preprocessing}
+We use the Kaggle Fake and Real News Dataset \cite{bisaillon}, containing 23,481 fake-labelled and 21,417 real-labelled articles. Each record contains title, text, subject and date. Labels are encoded as fake = 0 and real = 1. Only article text is supplied to the classifiers. The original subject categories are disjoint between classes, so they cannot be used directly as comparable topic groups.
+\subsection{Duplicate control}
+We normalize text to lowercase word sequences, ignoring punctuation and whitespace differences. We remove 631 records with empty normalized text and 5,899 repeated normalized texts, regardless of title. No conflicting exact-text labels were found. This leaves 38,368 articles. To detect near duplicates, we use word five-shingles, MinHash with 64 permutations and locality-sensitive hashing with candidate threshold 0.65, following the document resemblance approach of Broder \cite{broder1997} and implemented using datasketch \cite{datasketch}. Candidate pairs are verified using Jaccard similarity of at least 0.80. We join related pairs into connected components. The procedure finds 117 links and 38,256 groups, including one mixed-label group retained together. Approximate retrieval may miss similar articles; the method reduces but cannot eliminate leakage.
+\subsection{Comparable topics and source cues}
+We assign topics using fixed keyword counts on normalized article text, independently of the class and original subject. International affairs includes terms such as NATO, Syria, Russia and foreign minister; economy includes inflation and unemployment; elections includes ballot and campaign; health includes hospital and vaccine. The topic with the highest count wins; ties and zero matches are assigned to other. These are proxy labels, not manually verified topic annotations.
+\begin{table}[ht]\centering
+\begin{tabular}{lrr}\toprule Topic & Fake & Real\\\midrule Economy&360&801\\ Elections&5513&5621\\ Health&898&1090\\ International&1588&5433\\ Other&9086&7978\\\bottomrule\end{tabular}
+\caption{Comparable keyword-based topic counts after cleaning.}\end{table}
+
+We detect Reuters, Associated Press, AFP, reporting/editing/writing by, and web links using regular expressions. The stripping procedure also removes an initial Reuters dateline when matched. The cue detector identifies 2,955 of 17,445 fake-labelled and 20,888 of 20,923 real-labelled articles. This association motivates a source sensitivity experiment. The rules do not identify every publisher or remove all stylistic information.
+\section{Experimental design}
+\subsection{Partitions and model selection}
+We reserve international affairs before training, using the first topic in a predefined candidate order with at least 100 articles per class. Three related articles assigned to other topics are excluded from the development pool. The remaining groups are allocated using ten shuffled stratified group folds with seed 42: six training folds, one validation fold, one calibration fold and two internal test folds. The notebook asserts that group sets do not overlap across partitions. The original preliminary experiment used this corpus, so the new test is held out from the final pipeline but is not a previously unseen external corpus.
+\begin{table}[ht]\centering\begin{tabular}{lrrrr}\toprule Partition&Fake&Real&Total&Groups\\\midrule Training&9507&9297&18804&18751\\Validation&1586&1549&3135&3125\\Calibration&1581&1553&3134&3125\\Internal test&3180&3091&6271&6252\\Held-out topic&1588&5433&7021&7003\\\bottomrule\end{tabular}\caption{Article and group counts. Three related non-topic articles are excluded.}\end{table}
+\subsection{Models}
+The traditional models use scikit-learn \cite{pedregosa2011}. TF-IDF is fitted only on training text, with English stop words removed and at most 20,000 features. Multinomial Naive Bayes (NB) uses class-conditional feature likelihoods; Logistic Regression (LR) learns a linear decision function. We select NB smoothing from $\{0.1,0.5,1\}$ and LR inverse regularization from $\{0.1,1,10\}$ using validation macro F1. Both text conditions select NB $\alpha=0.1$ and LR $C=10$; LR uses at most 1,000 iterations.
+
+DistilBERT is fine-tuned using Hugging Face Transformers \cite{wolf2020}, version 4.48.3, with the distilbert-base-uncased checkpoint and a binary classification head. We use a maximum of 256 tokens, dynamic padding, training batch size 16, evaluation batch size 32, learning rate $2\times10^{-5}$, two epochs, mixed precision and seed 42. The best epoch is selected by validation macro F1. Traditional models receive full article text, so this is a comparison of practical pipelines rather than equal text budgets.
+\subsection{Evaluation and calibration}
+We report accuracy, precision, recall, F1 and support for both classes. Macro F1 is the arithmetic mean of the two class F1 scores. Predictions use the uncalibrated real-class probability with threshold 0.5. We estimate 95\% percentile intervals using 300 bootstrap resamples of related-article groups. These intervals measure evaluation sample variability conditional on the fitted model, not variation across training seeds.
+
+For each model and text condition, a logistic sigmoid is fitted to the logit of its probabilities on the separate calibration partition (probabilities clipped to $[10^{-7},1-10^{-7}]$, inverse regularization $10^6$). The calibration and validation partitions are separate from both test sets. We compare raw and calibrated Brier scores, defined by
+\begin{equation} B=\frac{1}{n}\sum_{i=1}^{n}(p_i-y_i)^2.\end{equation}
+Lower values indicate better squared probability predictions. Reliability plots use ten quantile bins. We evaluate five conditions: original internal test, original held-out topic, masked internal input without retraining, stripped internal test after retraining, and stripped held-out topic after retraining. The masked-input condition uses the original calibrator; stripped retraining uses its own calibration partition.
+\subsection{Reproducibility and software environment}
+The experiments were executed in Google Colab using a CUDA-enabled GPU for DistilBERT. The notebook pins datasketch 1.6.5, Transformers 4.48.3 and Accelerate 1.3.0. It uses pandas \cite{mckinney2010} for tabular processing, NumPy \cite{harris2020} for numerical operations, PyTorch \cite{paszke2019} for neural training, and Matplotlib \cite{hunter2007} for figures. The exact installed versions of these remaining libraries, the Python version and the GPU model were not recorded in the exported run metadata. The installation output reported dependency conflicts involving unrelated preinstalled packages, but the experiment completed and exported its results. Exact environment recreation is therefore not guaranteed.
+
+The executed notebook records preprocessing rules, topic keywords, seed 42, split construction, hyperparameter candidates, calibration and evaluation functions. Both original CSV files are required to rerun it. The exported archive contains cleaning and partition counts, validation selections, training records, per-article predictions, metrics and plots. These artifacts allow the reported statistics to be checked without retraining the transformer. No additional model training was performed for this revision.
+\section{Results}
+\begin{table}[ht]\centering\begin{tabular}{lrrrr}\toprule Model & Accuracy & Macro F1 & 95\% interval & Time (s)\\\midrule
+NB & 93.57 & 93.57 & 93.09--94.23 & 18.8 \\
+LR & 98.61 & 98.61 & 98.30--98.91 & 22.8 \\
+DistilBERT & 100.00 & 100.00 & 100.00--100.00 & 399.7 \\
+\bottomrule\end{tabular}\caption{Internal test performance (percent) and fitting/selection time.}\end{table}
+\begin{table}[ht]\centering\begin{tabular}{llrrrr}\toprule Model&Class&Precision&Recall&F1&Support\\\midrule
+NB&fake&93.62&93.71&93.67&3180\\
+NB&real&93.52&93.43&93.48&3091\\
+LR&fake&99.14&98.11&98.62&3180\\
+LR&real&98.08&99.13&98.60&3091\\
+DistilBERT&fake&100.00&100.00&100.00&3180\\
+DistilBERT&real&100.00&100.00&100.00&3091\\
+\bottomrule\end{tabular}\caption{Internal test class-specific metrics (percent).}\end{table}
+\begin{table}[ht]\centering\begin{tabular}{lrrr}\toprule Condition&NB&LR&DistilBERT\\\midrule
+Internal original&93.57&98.61&100.00\\
+Held-out original&90.99&97.71&100.00\\
+Internal masked input&93.17&97.29&78.31\\
+Internal stripped retraining&93.08&97.78&99.79\\
+Held-out stripped retraining&90.51&96.56&98.96\\
+\bottomrule\end{tabular}\caption{Macro F1 (percent) across experimental conditions.}\end{table}
+\begin{table}[ht]\centering\begin{tabular}{llrr}\toprule Model&Condition&Raw Brier&Calibrated Brier\\\midrule
+NB&test text&0.046595&0.046608\\
+NB&test masked input&0.050412&0.050413\\
+NB&unseen text&0.044134&0.043787\\
+NB&test stripped&0.050567&0.05058\\
+NB&unseen stripped&0.046145&0.046041\\
+LR&test text&0.010747&0.0095755\\
+LR&test masked input&0.022069&0.023271\\
+LR&unseen text&0.013909&0.012596\\
+LR&test stripped&0.017096&0.016426\\
+LR&unseen stripped&0.018664&0.017866\\
+DistilBERT&test text&1.2643e-08&1.6114e-09\\
+DistilBERT&test masked input&0.20399&0.20459\\
+DistilBERT&unseen text&3.0187e-05&2.9586e-05\\
+DistilBERT&test stripped&0.0018868&0.0018863\\
+DistilBERT&unseen stripped&0.0064736&0.0060663\\
+\bottomrule\end{tabular}\caption{Probability reliability across all conditions.}\end{table}
+\subsection{Classification performance}
+DistilBERT achieves perfect classification on the internal test and the held-out topic. LR is the stronger traditional baseline, with 87 internal errors compared with 403 for NB. The confusion matrices show the direction of these errors. The perfect bootstrap interval for DistilBERT reflects the absence of observed errors, not certainty about future performance. Training and selection times are approximately 19 seconds for NB, 23 seconds for LR and 400 seconds for DistilBERT in this run; the transformer uses GPU acceleration, so these are descriptive rather than controlled hardware benchmarks.
+\begin{figure}[ht]\centering
+\includegraphics[width=.32\linewidth]{figs/NB_test_text_cm.png}\hfill\includegraphics[width=.32\linewidth]{figs/LR_test_text_cm.png}\hfill\includegraphics[width=.32\linewidth]{figs/DistilBERT_test_text_cm.png}
+\caption{Internal test confusion matrices: NB (left), LR (middle), DistilBERT (right). Rows are actual classes and columns predicted classes.}\end{figure}
+\subsection{Generalization and source sensitivity}
+On the held-out international affairs proxy, NB macro F1 decreases to 90.99\% despite accuracy of 94.13\%, illustrating why accuracy can be misleading under class imbalance. Fake recall is 77.58\%, compared with 98.97\% real recall. LR reaches 97.71\% macro F1 and DistilBERT reaches 100\%. These results demonstrate transfer to one withheld keyword-defined topic within the same corpus, not transfer to new publishers, time periods or factual claims.
+
+Masking source cues without retraining reduces DistilBERT macro F1 by 21.69 percentage points. All fake-labelled test articles remain correctly classified, but real recall falls to 58.14\%. This is consistent with strong reliance on the removed patterns or sensitivity to the input transformation. LR drops by 1.32 points and NB by 0.40 points. Retraining on stripped text restores DistilBERT to 99.79\% internally and 98.96\% on the held-out topic. This recovery does not establish that the model has learned truthfulness: remaining source style, topics and formatting may still predict labels. Masking also changes the input distribution and may remove legitimate content, so it cannot isolate a causal publisher effect.
+\subsection{Calibration and credibility}
+LR improves its internal Brier score from 0.01075 to 0.00958 after calibration. NB changes slightly from 0.04659 to 0.04661, so calibration is not uniformly beneficial. DistilBERT has very small Brier scores on original internal text, consistent with its perfect observed predictions. On masked input its Brier score increases to approximately 0.204 and calibration does not repair the shift. The calibration plots are descriptive; perfect classification and very confident predictions can concentrate observations in few bins.
+\begin{figure}[ht]\centering
+\includegraphics[width=.32\linewidth]{figs/NB_test_text_cal.png}\hfill\includegraphics[width=.32\linewidth]{figs/LR_test_text_cal.png}\hfill\includegraphics[width=.32\linewidth]{figs/DistilBERT_test_text_cal.png}
+\caption{Internal test reliability diagrams for NB, LR and DistilBERT (left to right).}\end{figure}
+We define the experimental credibility indicator as $100p_{\mathrm{cal}}(y=1\mid x)$. It estimates membership in the dataset's real-news class under the fitted model. It is not a probability that every claim in the article is true, and it must not be used to rate entire news organizations. Under distribution shift, even a calibrated score may be unreliable.
+\section{Explainability and error analysis}
+For LR, positive coefficients favor the real class and negative coefficients favor the fake class. For NB, we use differences in class log feature likelihoods. Local contributions multiply the corresponding weight by the article's TF-IDF value. These contributions explain model associations rather than factual evidence.
+\begin{table}[ht]\centering\begin{tabular}{lll}\toprule Model&Fake-associated&Real-associated\\\midrule NB&https, getty, pic&Catalan, Catalonia, Rohingya\\LR&image, read, featured&Reuters, said, Washington\\LR stripped&read, gop, image&said, Tuesday, Wednesday\\\bottomrule\end{tabular}\caption{Selected influential features from the fitted models.}\end{table}
+The LR coefficient for Reuters is 44.91, much larger than that of Washington (10.68). NB associates web and image formatting with fake labels and several geographic or political terms with real labels. After stripping, LR still relies on reporting verbs and weekdays. These patterns suggest topic and journalistic style differences, not inherently deceptive words.
+
+Four exported LR examples illustrate the prediction outcomes. A fake-labelled New Year's Eve article is correctly classified; ``just'' contributes negatively while ``year'' contributes positively. A real-labelled US budget article is correctly classified, with positive contributions from ``said'', ``tax'' and ``Reuters''. A fake-labelled article about an international climate and technology office is incorrectly predicted real; ``said'', ``international'' and ``energy'' contribute positively. A real-labelled article about oversight of laboratories is incorrectly predicted fake; ``report'' and ``cdc'' contribute negatively despite a positive Reuters contribution. These examples use dataset labels, not independent judgments about the articles' factual content. DistilBERT has no internal errors in the original condition, so no such errors can be sampled there. Its source masking experiment supplies evidence of sensitivity, not a complete token-level explanation.
+\section{Discussion and limitations}
+The results support three main observations. First, LR provides a strong and computationally inexpensive baseline. Second, DistilBERT achieves the highest observed macro F1 but is especially sensitive to source masking. Third, independent calibration helps some probability estimates but does not solve distribution shift. Together these findings indicate that model selection should consider robustness and interpretability as well as classification performance.
+
+Several limitations remain. The corpus was previously explored during the proposal stage. Although the final partitions are group-disjoint for detected duplicates, approximate matching may miss paraphrases and related stories. The keyword topics have not been independently annotated, and only one topic is withheld. The held-out class distribution is unequal. Source cues are highly correlated with the labels and reliable publisher identifiers are unavailable. We cannot claim source-disjoint evaluation. The perfect transformer results warrant external replication and further leakage auditing; they are not evidence of perfect misinformation detection. The transformer receives only the first 256 tokens, while the baselines receive full text. Only one training seed is used. Group bootstrap intervals cannot quantify training variability. The credibility indicator is restricted to dataset membership and cannot verify claims or publisher trustworthiness.
+
+Future work should use independently collected and fact-checked articles, source-disjoint and temporal partitions, manual topic validation, repeated training seeds, and more complete transformer attribution. Comparing models under equal input budgets would help isolate the effect of architecture. External calibration should also be evaluated before deployment.
+\section{Project Management and Author Contributions}
+\subsection{Project milestones}
+The executed Colab notebook and exported results archive accompany this course project. They record the seed, partitions, validation scores, predictions, figures and model timings. Table~\ref{tab:milestones} summarizes the team-confirmed project timeline and measurable deliverables.
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{p{.23\linewidth}p{.25\linewidth}p{.43\linewidth}}
+\toprule Timeline & Milestone & Deliverable \\\midrule
+Nov. 9--12 & Research planning & Completed project proposal \\
+Nov. 13--20 & Literature and methodology & Research background and experimental design \\
+Nov. 21--28 & Model development & Three classifiers and preprocessing pipeline \\
+Nov. 29 & Final experiments & Results, metrics and visualizations \\
+Nov. 30--Dec. 1 & Paper preparation & Canadian AI Conference paper \\
+Dec. 1--2 & Presentation preparation & Slides, speaking notes and rehearsal \\
+Dec. 3 & Final submission & Paper and supporting materials (scheduled) \\
+\bottomrule
+\end{tabular}
+\caption{Project timeline and measurable milestones (2026).}\label{tab:milestones}
+\end{table}
+\subsection{Author contributions}
+Both team members contributed to the research topic selection, research questions, project proposal, and literature review.
+
+Miskat Jahan was responsible for dataset collection and exploration, implementing the Naive Bayes and Logistic Regression models, running the experiments in Google Colab, and developing the probability calibration and credibility-scoring approach.
+
+Radhika was responsible for data preprocessing, duplicate detection, generalization testing, source bias analysis, and interpretation of the experimental results.
+
+Both team members contributed to DistilBERT fine-tuning, writing and reviewing the final research paper, and preparing the presentation slides. The project was completed through collaboration and shared decision-making throughout the research process.
+
+\section{Conclusion}
+We compared two TF-IDF classifiers and fine-tuned DistilBERT with duplicate grouping, independent calibration and a held-out topic. DistilBERT achieved the strongest observed classification results, but source masking exposed a substantial weakness. LR offered a strong simpler baseline. Our findings emphasize that high accuracy and well-calibrated probabilities within a dataset do not establish factual reliability. A practical system should support human review rather than replace fact-checking.
+\printbibliography[heading=subbibintoc]
+\end{document}

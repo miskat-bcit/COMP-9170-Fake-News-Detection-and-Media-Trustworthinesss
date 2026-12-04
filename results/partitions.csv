@@ -1,0 +1,6 @@
+partition,fake,real,groups
+train,9507,9297,18751
+validation,1586,1549,3125
+calibration,1581,1553,3125
+test,3180,3091,6252
+unseen,1588,5433,7003

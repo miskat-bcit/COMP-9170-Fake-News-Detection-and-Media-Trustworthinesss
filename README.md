@@ -62,6 +62,9 @@ Both contributed to topic selection, research questions, proposal, literature re
 2. Open `notebooks/Group6_Final_Fake_News_Experiment.ipynb` in Google Colab and enable a GPU.
 3. Run cells in order and upload both CSVs when prompted. The notebook installs datasketch 1.6.5, transformers 4.48.3 and accelerate 1.3.0; see `requirements.txt` for remaining dependencies.
 4. The final cell creates `final_results.zip`. Download it from the Colab Files panel if automatic download fails.
+5. To check colab file ## Run the Notebook in Google Colab
+
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/miskat-bcit/COMP-9170-Fake-News-Detection-and-Media-Trustworthinesss/blob/main/notebooks/Group6_Final_Fake_News_Experiment.ipynb)
 
 ### Regenerate summary figures without retraining
 From the repository root:

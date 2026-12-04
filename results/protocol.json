@@ -1,0 +1,8 @@
+{
+  "seed": 42,
+  "primary_metric": "macro F1",
+  "held_out_topic": "international",
+  "transformer": true,
+  "transformer_ablation": true,
+  "prior_corpus_exposure": true
+}
